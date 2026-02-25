@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>8-Phase Business Architecture — Workflow Diagram</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700;800&display=swap" rel="stylesheet" />
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #0B0E13; overflow-x: hidden; }
+    button { font-family: inherit; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel">
+const { useState } = React;
+
+const PHASES = [
+  {
+    id: 1,
+    name: "Snapshot & Narrative Intake",
+    shortName: "Snapshot & Narrative",
+    auto: [
+      "Website scrape",
+      "Document extraction",
+      "Snapshot Narrative v0 generation",
+    ],
+    human: [
+      "Review narrative",
+      "Comment on output",
+      "Optional rewrite",
+    ],
+    gate: "Narrative approved or user-edited version saved",
+    artifacts: ["Snapshot Narrative v0", "Snapshot Narrative v1 (if edited)"],
+    overrides: ["User can fully rewrite narrative"],
+    downstream: null,
+    workshopNote: "Facilitator guides narrative framing with founder",
+  },
+  {
+    id: 2,
+    name: "Feature Extraction",
+    shortName: "Feature Extraction",
+    auto: ["Feature derivation from narrative & documents"],
+    human: [
+      "Confirm / edit / remove features",
+      "Add new features manually",
+      "Assign placement (Expectation / Need / Unique)",
+    ],
+    gate: "Minimum number of validated features confirmed",
+    artifacts: ["Feature Dataset v1", "Hypothesis Pyramid v1"],
+    overrides: ["Manual feature addition", "Override placements"],
+    downstream: "New features trigger downstream recalculation",
+    workshopNote: "Facilitator leads feature debate and placement exercise",
+  },
+  {
+    id: 3,
+    name: "Market Trend Analysis",
+    shortName: "Market Trends",
+    auto: [
+      "Identify 100 competitors",
+      "Extract messaging & visuals",
+      "Cluster trends",
+      "Generate saturation scores",
+      "Generate Market Summary",
+    ],
+    human: ["Reflection notes (optional)"],
+    gate: "User must review trend summary before proceeding",
+    artifacts: ["Market Analysis Report v1"],
+    overrides: null,
+    downstream: null,
+    workshopNote: "Facilitator presents market landscape walkthrough",
+  },
+  {
+    id: 4,
+    name: "Data-Driven Reorganization",
+    shortName: "Pyramid Reorg",
+    auto: [
+      "Reclassify features",
+      "Move pyramid placements",
+      "Generate explanation log",
+    ],
+    human: ["Review changes", "Optional override placements"],
+    gate: "Accept system placement or confirm overrides",
+    artifacts: ["Data-Driven Pyramid v2", "Movement Log"],
+    overrides: ["Override any system-suggested placement"],
+    downstream: null,
+    workshopNote: "Facilitator walks through reclassification rationale",
+  },
+  {
+    id: 5,
+    name: "Competitive Saturation & Radar",
+    shortName: "Competitive Radar",
+    auto: [
+      "Identify 20 closest competitors",
+      "Score competitors vs features",
+      "Generate layered radar visualization",
+      "Detect white space",
+    ],
+    human: [
+      "Review scores",
+      "Optional override competitor score",
+      "Add competitor (optional)",
+    ],
+    gate: "Confirm competitive landscape complete",
+    artifacts: ["Competitive Analysis v1"],
+    overrides: ["Override scores", "Add competitors"],
+    downstream: "Phase 6 can regenerate Phase 5 outputs",
+    workshopNote: "Facilitator leads competitive scoring workshop",
+  },
+  {
+    id: 6,
+    name: "Customer Extremes & Emotional Alignment",
+    shortName: "Customer Extremes",
+    auto: [
+      "Suggest customer extremes",
+      "Generate problem lists",
+      "Suggest feature-to-problem mapping",
+    ],
+    human: [
+      "Select or define 2\u20133 extremes (REQUIRED)",
+      "Grade problems: importance + dissatisfaction",
+      "Confirm / reject mapped features",
+      "Add new features if needed",
+    ],
+    gate: "Min problems graded per extreme + 1 validated opportunity feature",
+    artifacts: [
+      "Customer Profiles",
+      "Emotional Heat Map",
+      "Feature Opportunity Ranking",
+      "Competitive Analysis v2 (if features added)",
+    ],
+    overrides: ["Define custom extremes", "Add features (triggers recalc)"],
+    downstream: "Adding features regenerates Phase 5 competitive analysis",
+    workshopNote: "Facilitator guides empathy mapping and problem grading",
+  },
+  {
+    id: 7,
+    name: "Tension Selection & Narrative Reconstruction",
+    shortName: "Tension Selection",
+    auto: [
+      "Generate 3 tension options",
+      "Map to data sources",
+      "Draft Narrative v2",
+    ],
+    human: [
+      "Select tension",
+      "Refine or rewrite tension",
+      "Confirm selection",
+    ],
+    gate: "Tension must be confirmed",
+    artifacts: [
+      "Tension v1 (LOCKED)",
+      "Tension-Aligned Pyramid v3",
+      "Narrative v2",
+    ],
+    overrides: ["Rewrite tension entirely"],
+    downstream: "Regenerates narrative and pyramid alignment",
+    workshopNote: "Facilitator leads tension debate and selection",
+  },
+  {
+    id: 8,
+    name: "Execution Architecture",
+    shortName: "Execution",
+    auto: [
+      "Suggest journey mapping",
+      "Generate operational requirements",
+      "Generate team structure suggestions",
+      "Generate style guide draft",
+    ],
+    human: [
+      "Map features to stages",
+      "Mark mission-critical vs aspirational",
+      "Review operational gaps",
+      "Confirm execution blueprint",
+    ],
+    gate: "Journey complete + mission-critical features defined",
+    artifacts: [
+      "Journey Map",
+      "Operational Blueprint",
+      "Final Deliverable Set",
+    ],
+    overrides: null,
+    downstream: "Finalizes all deliverables",
+    workshopNote: "Facilitator leads execution planning session",
+  },
+];
+
+const colors = {
+  bg: "#0B0E13",
+  surface: "#12161D",
+  surfaceAlt: "#181D27",
+  border: "#252B38",
+  borderActive: "#3D4659",
+  auto: "#0EA5E9",
+  autoBg: "rgba(14,165,233,0.08)",
+  autoBorder: "rgba(14,165,233,0.25)",
+  human: "#F59E0B",
+  humanBg: "rgba(245,158,11,0.08)",
+  humanBorder: "rgba(245,158,11,0.25)",
+  gate: "#EF4444",
+  gateBg: "rgba(239,68,68,0.08)",
+  gateBorder: "rgba(239,68,68,0.25)",
+  artifact: "#8B5CF6",
+  artifactBg: "rgba(139,92,246,0.08)",
+  artifactBorder: "rgba(139,92,246,0.25)",
+  override: "#6366F1",
+  overrideBg: "rgba(99,102,241,0.08)",
+  overrideBorder: "rgba(99,102,241,0.2)",
+  downstream: "#10B981",
+  downstreamBg: "rgba(16,185,129,0.08)",
+  text: "#E2E8F0",
+  textMuted: "#94A3B8",
+  textDim: "#64748B",
+  workshop: "#EC4899",
+  workshopBg: "rgba(236,72,153,0.06)",
+  workshopBorder: "rgba(236,72,153,0.2)",
+  locked: "#FF6B6B",
+};
+
+function NodeIcon({ type, size = 14 }) {
+  const s = size;
+  if (type === "auto")
+    return (
+      <svg width={s} height={s} viewBox="0 0 16 16" fill="none">
+        <rect x="1" y="1" width="14" height="14" rx="2" stroke={colors.auto} strokeWidth="1.5" />
+        <path d="M5 8h6M8 5v6" stroke={colors.auto} strokeWidth="1.2" strokeLinecap="round" />
+      </svg>
+    );
+  if (type === "human")
+    return (
+      <svg width={s} height={s} viewBox="0 0 16 16" fill="none">
+        <rect x="1" y="1" width="14" height="14" rx="7" stroke={colors.human} strokeWidth="1.5" />
+        <circle cx="8" cy="6" r="2" stroke={colors.human} strokeWidth="1.2" />
+        <path d="M4 13c0-2.2 1.8-4 4-4s4 1.8 4 4" stroke={colors.human} strokeWidth="1.2" strokeLinecap="round" />
+      </svg>
+    );
+  if (type === "gate")
+    return (
+      <svg width={s} height={s} viewBox="0 0 16 16" fill="none">
+        <path d="M8 1l6.5 7-6.5 7-6.5-7z" stroke={colors.gate} strokeWidth="1.5" />
+        <path d="M6 8h4" stroke={colors.gate} strokeWidth="1.2" strokeLinecap="round" />
+      </svg>
+    );
+  if (type === "artifact")
+    return (
+      <svg width={s} height={s} viewBox="0 0 16 16" fill="none">
+        <rect x="1" y="1" width="14" height="14" rx="2" stroke={colors.artifact} strokeWidth="1.5" />
+        <rect x="3" y="3" width="10" height="10" rx="1" stroke={colors.artifact} strokeWidth="1" />
+        <path d="M6 7h4M6 9h3" stroke={colors.artifact} strokeWidth="1" strokeLinecap="round" />
+      </svg>
+    );
+  if (type === "override")
+    return (
+      <svg width={s} height={s} viewBox="0 0 16 16" fill="none">
+        <rect x="1" y="1" width="14" height="14" rx="2" stroke={colors.override} strokeWidth="1.5" strokeDasharray="3 2" />
+        <path d="M5 8h6M10 5.5L12.5 8 10 10.5" stroke={colors.override} strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    );
+  return null;
+}
+
+function Legend({ showWorkshop }) {
+  const items = [
+    { type: "auto", label: "Autonomous Process", shape: "Rectangle" },
+    { type: "human", label: "Human Input Required", shape: "Rounded" },
+    { type: "gate", label: "Stage Gate", shape: "Diamond" },
+    { type: "artifact", label: "Versioned Artifact", shape: "Double Border" },
+    { type: "override", label: "Optional Override", shape: "Dashed" },
+  ];
+  return (
+    <div style={{
+      display: "flex", flexWrap: "wrap", gap: 16, padding: "14px 20px",
+      background: colors.surface, border: `1px solid ${colors.border}`,
+      borderRadius: 10, marginBottom: 24,
+    }}>
+      <span style={{ color: colors.textDim, fontSize: 11, fontWeight: 600, letterSpacing: 1.2, textTransform: "uppercase", alignSelf: "center", marginRight: 4 }}>Legend</span>
+      {items.map((it) => (
+        <div key={it.type} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+          <NodeIcon type={it.type} size={15} />
+          <span style={{ color: colors.textMuted, fontSize: 12 }}>{it.label}</span>
+        </div>
+      ))}
+      {showWorkshop && (
+        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+          <div style={{ width: 14, height: 14, borderRadius: 3, border: `1.5px solid ${colors.workshop}`, background: colors.workshopBg }} />
+          <span style={{ color: colors.textMuted, fontSize: 12 }}>Workshop Facilitation Layer</span>
+        </div>
+      )}
+      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+        <div style={{ width: 14, height: 2, background: colors.downstream, borderRadius: 1 }} />
+        <span style={{ color: colors.textMuted, fontSize: 12 }}>Downstream Recalculation</span>
+      </div>
+    </div>
+  );
+}
+
+function Connector({ hasDownstream }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", padding: "2px 0" }}>
+      <div style={{
+        width: 2, height: 28,
+        background: hasDownstream
+          ? `linear-gradient(to bottom, ${colors.borderActive}, ${colors.downstream})`
+          : colors.borderActive,
+      }} />
+      <div style={{
+        width: 0, height: 0,
+        borderLeft: "5px solid transparent",
+        borderRight: "5px solid transparent",
+        borderTop: `6px solid ${hasDownstream ? colors.downstream : colors.borderActive}`,
+      }} />
+    </div>
+  );
+}
+
+function PhaseCard({ phase, expanded, onToggle, showWorkshop, isExecView }) {
+  if (isExecView) {
+    return (
+      <div
+        onClick={onToggle}
+        style={{
+          background: colors.surface,
+          border: `1px solid ${colors.border}`,
+          borderRadius: 12,
+          padding: "16px 20px",
+          cursor: "pointer",
+          transition: "all 0.2s",
+          position: "relative",
+          overflow: "hidden",
+        }}
+        onMouseEnter={(e) => {
+          e.currentTarget.style.borderColor = colors.borderActive;
+          e.currentTarget.style.transform = "translateY(-1px)";
+        }}
+        onMouseLeave={(e) => {
+          e.currentTarget.style.borderColor = colors.border;
+          e.currentTarget.style.transform = "translateY(0)";
+        }}
+      >
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <div style={{
+              width: 32, height: 32, borderRadius: 8,
+              background: `linear-gradient(135deg, ${colors.auto}22, ${colors.artifact}22)`,
+              border: `1px solid ${colors.auto}33`,
+              display: "flex", alignItems: "center", justifyContent: "center",
+              fontSize: 14, fontWeight: 700, color: colors.auto,
+              fontFamily: "'JetBrains Mono', 'Fira Code', monospace",
+            }}>
+              {phase.id}
+            </div>
+            <div>
+              <div style={{ color: colors.text, fontSize: 15, fontWeight: 600 }}>
+                {phase.shortName}
+              </div>
+              <div style={{ color: colors.textDim, fontSize: 11, marginTop: 2 }}>
+                {phase.artifacts.length} artifact{phase.artifacts.length !== 1 ? "s" : ""} · {phase.human.length} input{phase.human.length !== 1 ? "s" : ""}
+              </div>
+            </div>
+          </div>
+          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+            <div style={{
+              padding: "3px 8px", borderRadius: 4, fontSize: 10, fontWeight: 600,
+              background: colors.gateBg, color: colors.gate, border: `1px solid ${colors.gateBorder}`,
+              letterSpacing: 0.5,
+            }}>
+              GATE
+            </div>
+            {phase.downstream && (
+              <div style={{
+                padding: "3px 8px", borderRadius: 4, fontSize: 10, fontWeight: 600,
+                background: colors.downstreamBg, color: colors.downstream,
+                border: `1px solid rgba(16,185,129,0.25)`,
+                letterSpacing: 0.5,
+              }}>
+                RECALC
+              </div>
+            )}
+            <span style={{ color: colors.textDim, fontSize: 16 }}>{expanded ? "\u2212" : "+"}</span>
+          </div>
+        </div>
+
+        {expanded && (
+          <div style={{ marginTop: 14, paddingTop: 14, borderTop: `1px solid ${colors.border}` }}>
+            <div style={{ color: colors.textMuted, fontSize: 12, lineHeight: 1.6 }}>
+              <strong style={{ color: colors.gate }}>Gate:</strong> {phase.gate}
+            </div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 10 }}>
+              {phase.artifacts.map((a, i) => (
+                <span key={i} style={{
+                  padding: "3px 8px", borderRadius: 4, fontSize: 11,
+                  background: colors.artifactBg, color: colors.artifact,
+                  border: `1px solid ${colors.artifactBorder}`,
+                }}>
+                  {a}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div style={{
+      background: colors.surface,
+      border: `1px solid ${expanded ? colors.borderActive : colors.border}`,
+      borderRadius: 14,
+      overflow: "hidden",
+      transition: "all 0.25s",
+    }}>
+      <div
+        onClick={onToggle}
+        style={{
+          padding: "16px 22px",
+          cursor: "pointer",
+          display: "flex", justifyContent: "space-between", alignItems: "center",
+          background: expanded ? colors.surfaceAlt : "transparent",
+          transition: "background 0.2s",
+        }}
+        onMouseEnter={(e) => { if (!expanded) e.currentTarget.style.background = colors.surfaceAlt; }}
+        onMouseLeave={(e) => { if (!expanded) e.currentTarget.style.background = "transparent"; }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+          <div style={{
+            width: 38, height: 38, borderRadius: 10,
+            background: `linear-gradient(135deg, ${colors.auto}18, ${colors.artifact}18)`,
+            border: `1px solid ${colors.auto}30`,
+            display: "flex", alignItems: "center", justifyContent: "center",
+            fontSize: 16, fontWeight: 800, color: colors.auto,
+            fontFamily: "'JetBrains Mono', 'Fira Code', monospace",
+            letterSpacing: -0.5,
+          }}>
+            {phase.id}
+          </div>
+          <div>
+            <div style={{ color: colors.text, fontSize: 16, fontWeight: 700, letterSpacing: -0.3 }}>
+              {phase.name}
+            </div>
+            <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
+              <span style={{ color: colors.auto, fontSize: 11, fontWeight: 500 }}>
+                {phase.auto.length} auto
+              </span>
+              <span style={{ color: colors.textDim }}>&middot;</span>
+              <span style={{ color: colors.human, fontSize: 11, fontWeight: 500 }}>
+                {phase.human.length} human
+              </span>
+              <span style={{ color: colors.textDim }}>&middot;</span>
+              <span style={{ color: colors.artifact, fontSize: 11, fontWeight: 500 }}>
+                {phase.artifacts.length} artifact{phase.artifacts.length !== 1 ? "s" : ""}
+              </span>
+            </div>
+          </div>
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          {phase.downstream && (
+            <div style={{
+              padding: "4px 8px", borderRadius: 5, fontSize: 10, fontWeight: 700,
+              background: colors.downstreamBg, color: colors.downstream,
+              border: `1px solid rgba(16,185,129,0.2)`,
+              letterSpacing: 0.8, textTransform: "uppercase",
+            }}>
+              ↻ Recalc
+            </div>
+          )}
+          <span style={{
+            color: colors.textDim, fontSize: 20, fontWeight: 300,
+            transition: "transform 0.2s",
+            transform: expanded ? "rotate(180deg)" : "rotate(0)",
+            display: "inline-block",
+          }}>
+            &#9662;
+          </span>
+        </div>
+      </div>
+
+      {expanded && (
+        <div style={{ padding: "0 22px 22px" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 14 }}>
+            <div style={{
+              background: colors.autoBg, border: `1px solid ${colors.autoBorder}`,
+              borderRadius: 10, padding: 14,
+            }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 10 }}>
+                <NodeIcon type="auto" />
+                <span style={{ fontSize: 11, fontWeight: 700, color: colors.auto, letterSpacing: 0.8, textTransform: "uppercase" }}>
+                  Autonomous
+                </span>
+              </div>
+              {phase.auto.map((item, i) => (
+                <div key={i} style={{
+                  color: colors.textMuted, fontSize: 12, lineHeight: 1.5,
+                  padding: "4px 0", borderBottom: i < phase.auto.length - 1 ? `1px solid ${colors.autoBorder}` : "none",
+                }}>
+                  {item}
+                </div>
+              ))}
+            </div>
+
+            <div style={{
+              background: colors.humanBg, border: `1px solid ${colors.humanBorder}`,
+              borderRadius: 10, padding: 14,
+            }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 10 }}>
+                <NodeIcon type="human" />
+                <span style={{ fontSize: 11, fontWeight: 700, color: colors.human, letterSpacing: 0.8, textTransform: "uppercase" }}>
+                  Human Input
+                </span>
+              </div>
+              {phase.human.map((item, i) => (
+                <div key={i} style={{
+                  color: colors.textMuted, fontSize: 12, lineHeight: 1.5,
+                  padding: "4px 0", borderBottom: i < phase.human.length - 1 ? `1px solid ${colors.humanBorder}` : "none",
+                }}>
+                  {item}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div style={{
+            background: colors.gateBg, border: `1px solid ${colors.gateBorder}`,
+            borderRadius: 10, padding: "12px 14px",
+            marginBottom: 12,
+            display: "flex", alignItems: "flex-start", gap: 10,
+          }}>
+            <NodeIcon type="gate" />
+            <div>
+              <div style={{ fontSize: 10, fontWeight: 700, color: colors.gate, letterSpacing: 1, textTransform: "uppercase", marginBottom: 4 }}>
+                Stage Gate — Blocks Progression
+              </div>
+              <div style={{ color: colors.textMuted, fontSize: 12, lineHeight: 1.5 }}>
+                {phase.gate}
+              </div>
+            </div>
+          </div>
+
+          <div style={{
+            background: colors.artifactBg, border: `1px solid ${colors.artifactBorder}`,
+            borderRadius: 10, padding: "12px 14px",
+            marginBottom: phase.overrides || phase.downstream ? 12 : 0,
+          }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 8 }}>
+              <NodeIcon type="artifact" />
+              <span style={{ fontSize: 10, fontWeight: 700, color: colors.artifact, letterSpacing: 1, textTransform: "uppercase" }}>
+                Versioned Artifacts
+              </span>
+            </div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+              {phase.artifacts.map((a, i) => (
+                <span key={i} style={{
+                  padding: "4px 10px", borderRadius: 6, fontSize: 11, fontWeight: 500,
+                  background: "rgba(139,92,246,0.12)", color: colors.artifact,
+                  border: `1px solid ${colors.artifactBorder}`,
+                  ...(a.includes("LOCKED") ? {
+                    background: "rgba(239,68,68,0.12)",
+                    color: colors.locked,
+                    border: `1px solid rgba(239,68,68,0.3)`,
+                    fontWeight: 700,
+                  } : {}),
+                }}>
+                  {a}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: phase.overrides && phase.downstream ? "1fr 1fr" : "1fr", gap: 12 }}>
+            {phase.overrides && (
+              <div style={{
+                background: colors.overrideBg, border: `1px dashed ${colors.overrideBorder}`,
+                borderRadius: 10, padding: "12px 14px",
+              }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6 }}>
+                  <NodeIcon type="override" />
+                  <span style={{ fontSize: 10, fontWeight: 700, color: colors.override, letterSpacing: 1, textTransform: "uppercase" }}>
+                    Optional Overrides
+                  </span>
+                </div>
+                {phase.overrides.map((o, i) => (
+                  <div key={i} style={{ color: colors.textDim, fontSize: 11, lineHeight: 1.5 }}>
+                    ↳ {o}
+                  </div>
+                ))}
+              </div>
+            )}
+            {phase.downstream && (
+              <div style={{
+                background: colors.downstreamBg,
+                border: `1px solid rgba(16,185,129,0.2)`,
+                borderRadius: 10, padding: "12px 14px",
+              }}>
+                <div style={{ fontSize: 10, fontWeight: 700, color: colors.downstream, letterSpacing: 1, textTransform: "uppercase", marginBottom: 4 }}>
+                  ↻ Downstream Effect
+                </div>
+                <div style={{ color: colors.textMuted, fontSize: 11, lineHeight: 1.5 }}>
+                  {phase.downstream}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {showWorkshop && (
+            <div style={{
+              marginTop: 12,
+              background: colors.workshopBg,
+              border: `1px solid ${colors.workshopBorder}`,
+              borderRadius: 10, padding: "10px 14px",
+              display: "flex", alignItems: "center", gap: 8,
+            }}>
+              <div style={{
+                width: 6, height: 6, borderRadius: 3, background: colors.workshop,
+                flexShrink: 0,
+              }} />
+              <span style={{ color: colors.workshop, fontSize: 11, fontStyle: "italic" }}>
+                Workshop mode: {phase.workshopNote}
+              </span>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function WorkflowDiagram() {
+  const [view, setView] = useState("detailed");
+  const [showWorkshop, setShowWorkshop] = useState(false);
+  const [expandedPhases, setExpandedPhases] = useState(new Set([1]));
+  const [expandAll, setExpandAll] = useState(false);
+
+  const isExec = view === "executive";
+
+  const togglePhase = (id) => {
+    setExpandedPhases((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleAll = () => {
+    if (expandAll) {
+      setExpandedPhases(new Set());
+    } else {
+      setExpandedPhases(new Set(PHASES.map((p) => p.id)));
+    }
+    setExpandAll(!expandAll);
+  };
+
+  return (
+    <div style={{
+      minHeight: "100vh",
+      background: colors.bg,
+      color: colors.text,
+      fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+      padding: "32px 24px",
+    }}>
+      <div style={{ maxWidth: 720, margin: "0 auto" }}>
+        <div style={{ marginBottom: 28 }}>
+          <div style={{
+            fontSize: 10, fontWeight: 700, color: colors.auto,
+            letterSpacing: 2.5, textTransform: "uppercase", marginBottom: 8,
+            fontFamily: "'JetBrains Mono', monospace",
+          }}>
+            Operational Systems Diagram
+          </div>
+          <h1 style={{
+            fontSize: 28, fontWeight: 800, color: colors.text,
+            letterSpacing: -0.8, margin: 0, lineHeight: 1.2,
+          }}>
+            8-Phase Business Architecture
+          </h1>
+          <p style={{ color: colors.textDim, fontSize: 13, marginTop: 6, lineHeight: 1.5 }}>
+            DIY workflow with breakpoints, stage-gating, and versioned artifact control.
+            {" "}Click any phase to expand.
+          </p>
+        </div>
+
+        <div style={{
+          display: "flex", gap: 8, marginBottom: 20, flexWrap: "wrap", alignItems: "center",
+        }}>
+          <button
+            onClick={() => setView("detailed")}
+            style={{
+              padding: "7px 16px", borderRadius: 8, border: `1px solid ${view === "detailed" ? colors.auto : colors.border}`,
+              background: view === "detailed" ? `${colors.auto}15` : "transparent",
+              color: view === "detailed" ? colors.auto : colors.textDim,
+              fontSize: 12, fontWeight: 600, cursor: "pointer",
+              transition: "all 0.15s",
+            }}
+          >
+            Detailed View
+          </button>
+          <button
+            onClick={() => setView("executive")}
+            style={{
+              padding: "7px 16px", borderRadius: 8, border: `1px solid ${view === "executive" ? colors.auto : colors.border}`,
+              background: view === "executive" ? `${colors.auto}15` : "transparent",
+              color: view === "executive" ? colors.auto : colors.textDim,
+              fontSize: 12, fontWeight: 600, cursor: "pointer",
+              transition: "all 0.15s",
+            }}
+          >
+            Executive View
+          </button>
+          <div style={{ width: 1, height: 20, background: colors.border, margin: "0 4px" }} />
+          <button
+            onClick={() => setShowWorkshop(!showWorkshop)}
+            style={{
+              padding: "7px 16px", borderRadius: 8,
+              border: `1px solid ${showWorkshop ? colors.workshop : colors.border}`,
+              background: showWorkshop ? `${colors.workshop}12` : "transparent",
+              color: showWorkshop ? colors.workshop : colors.textDim,
+              fontSize: 12, fontWeight: 600, cursor: "pointer",
+              transition: "all 0.15s",
+            }}
+          >
+            {showWorkshop ? "\u2611" : "\u2610"} Workshop Layer
+          </button>
+          {!isExec && (
+            <button
+              onClick={toggleAll}
+              style={{
+                padding: "7px 16px", borderRadius: 8, border: `1px solid ${colors.border}`,
+                background: "transparent",
+                color: colors.textDim,
+                fontSize: 12, fontWeight: 600, cursor: "pointer",
+                marginLeft: "auto",
+                transition: "all 0.15s",
+              }}
+            >
+              {expandAll ? "Collapse All" : "Expand All"}
+            </button>
+          )}
+        </div>
+
+        {!isExec && <Legend showWorkshop={showWorkshop} />}
+
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "stretch" }}>
+          {PHASES.map((phase, idx) => (
+            <div key={phase.id}>
+              <PhaseCard
+                phase={phase}
+                expanded={expandedPhases.has(phase.id)}
+                onToggle={() => togglePhase(phase.id)}
+                showWorkshop={showWorkshop}
+                isExecView={isExec}
+              />
+              {idx < PHASES.length - 1 && (
+                <Connector hasDownstream={!!PHASES[idx + 1]?.downstream} />
+              )}
+            </div>
+          ))}
+        </div>
+
+        <div style={{
+          marginTop: 32, padding: "20px 22px",
+          background: colors.surface, border: `1px solid ${colors.border}`,
+          borderRadius: 14,
+        }}>
+          <div style={{
+            fontSize: 10, fontWeight: 700, color: colors.gate,
+            letterSpacing: 1.5, textTransform: "uppercase", marginBottom: 12,
+            fontFamily: "'JetBrains Mono', monospace",
+          }}>
+            Breakpoint Enforcement Logic
+          </div>
+          <div style={{ display: "grid", gap: 10 }}>
+            {[
+              { icon: "\uD83D\uDD12", text: "Stage gates block forward progression \u2014 no phase can be skipped without explicit validation." },
+              { icon: "\uD83D\uDCF8", text: "Every gate creates a versioned snapshot \u2014 rollback to any prior state is always possible." },
+              { icon: "\u21BB", text: "Adding features in Phase 6 triggers recalculation of Phase 5 competitive analysis." },
+              { icon: "\uD83D\uDD17", text: "Phase 7 tension selection regenerates narrative and pyramid alignment downstream." },
+              { icon: "\u26A1", text: "Override paths exist but are logged \u2014 the system preserves both AI recommendation and user decision." },
+              { icon: "\uD83C\uDFC1", text: "Phase 8 locks all final deliverables \u2014 no upstream changes after execution blueprint is confirmed." },
+            ].map((rule, i) => (
+              <div key={i} style={{
+                display: "flex", alignItems: "flex-start", gap: 10,
+                color: colors.textMuted, fontSize: 12, lineHeight: 1.6,
+              }}>
+                <span style={{ fontSize: 14, flexShrink: 0 }}>{rule.icon}</span>
+                <span>{rule.text}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div style={{
+          marginTop: 20, textAlign: "center",
+          color: colors.textDim, fontSize: 11,
+          fontFamily: "'JetBrains Mono', monospace",
+        }}>
+          BILT Platform &middot; 8-Phase Architecture &middot; v1.0
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const root = ReactDOM.createRoot(document.getElementById("root"));
+root.render(<WorkflowDiagram />);
+  </script>
+</body>
+</html>
